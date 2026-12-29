@@ -46,29 +46,66 @@ function history(){const box=el(a,'details','','card'),mine=log.filter(x=>x.who=
 if(!mine.length)el(box,'p','Noch nichts gespeichert.');
 mine.slice(0,20).forEach(x=>{const d=el(box,'details');el(d,'summary',new Date(x.d).toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'}));
 x.ex.forEach(e=>el(d,'div',`${e.n}: ${e.s} × ${e.r}${e.kg?' mit '+e.kg+' kg':''}`));if(x.cardio)el(d,'div',`Cardio: ${x.cardio} Min`);
-el(d,'button','Wieder so trainieren','big').onclick=()=>{const s=set[who];s.min=x.min;s.cardio=x.cardio;s.pick={...x.pick};save('set2',set);const rp=load('reps',{});x.ex.forEach(e=>{rp[who+e.n]=e.r;if(e.kg)kg[who+e.n]=e.kg});save('reps',rp);save('kg2',kg);train();scrollTo(0,0)};
+el(d,'button','Wieder so trainieren','big').onclick=()=>{const s=set[who],p=[],rp=load('reps',{});
+x.ex.forEach((e,j)=>{if(!ALL[e.n])return;const g=e.g??j;if(p[g]&&!p[g].b)p[g].b=e.n;else p[g]={a:e.n,b:'',sets:e.s};rp[who+e.n]=e.r;if(e.kg)kg[who+e.n]=e.kg});
+s.min=x.min;s.cardio=x.cardio;s.plan=p.filter(Boolean);save('set2',set);save('reps',rp);save('kg2',kg);unlock();train();scrollTo(0,0)};
 el(d,'button','Löschen','big').onclick=()=>{if(confirm('Dieses Training löschen?')){log.splice(log.indexOf(x),1);save('log',log);home()}}})}
+// Alle Übungen nach Namen
+const ALL={},AREA={};for(const c of CATS)for(const e of EX[c]){ALL[e[0]]=e;AREA[e[0]]=c}
+const isSuper=s=>s.super??(who==='Mann');
+function suggest(s){const names=slots(s).map(x=>EX[x.c][x.i][0]),n=sets(s.min),out=[];
+for(let i=0;i<names.length;i+=isSuper(s)?2:1)out.push({a:names[i],b:isSuper(s)?names[i+1]||'':'',sets:n});return out}
+const blocks=s=>(s.plan||suggest(s)).map(b=>({...b}));
+const store=(s,p)=>{s.plan=p;save('set2',set);home()};
+function exSelect(p,label,val,optional,fn){el(p,'div',label);const sel=el(p,'select');
+if(optional){const o=el(sel,'option','– keine –');o.value=''}
+for(const c of CATS){const g=el(sel,'optgroup');g.label=c;for(const e of EX[c]){const o=el(g,'option',e[0]);o.value=e[0]}}
+sel.value=val;sel.onchange=()=>fn(sel.value)}
 function home(){clearInterval(iv);t.innerHTML='';a.innerHTML='';const s=set[who];
 const r=el(a,'div');WHO.forEach(w=>{const b=el(r,'button',w,who===w?'on':'');b.style.width='50%';b.onclick=()=>{who=w;save('who',w);home()}});
 const week=log.filter(x=>Date.now()-x.d<7*864e5&&(!x.who||x.who===who)).length;el(a,'p',`Letzte 7 Tage (${who}): ${week} von 2 Trainings`);
-const c=el(a,'div','','card'),upd=k=>v=>{s[k]=+v;save('set2',set);home()};
+const c=el(a,'div','','card'),upd=k=>v=>{s[k]=+v;if(k==='min')s.plan=null;save('set2',set);home()};
 choose(c,'Trainingsdauer',[[20,'ca. 20 Min'],[30,'ca. 30 Min'],[45,'ca. 45 Min'],[60,'ca. 1 Std'],[75,'ca. 1 Std 15 Min'],[90,'ca. 1 Std 30 Min']],s.min,upd('min'));
 choose(c,'Ellipsentrainer zum Aufwärmen',[[3,'3 Min'],[5,'5 Min'],[10,'10 Min']],s.elli,upd('elli'));
 choose(c,'Cardio am Ende (Ellipsentrainer)',[[0,'ohne'],[10,'10 Min'],[15,'15 Min'],[20,'20 Min'],[30,'30 Min']],s.cardio??10,upd('cardio'));
 choose(c,'Pause zwischen den Sätzen',[[30,'30 Sek'],[60,'60 Sek'],[90,'90 Sek'],[120,'2 Min']],s.pause,upd('pause'));
-planner();history();el(a,'h2','Übungen auswählen');el(a,'p',`Pro Bereich eine Übung. Bei ${s.min} Minuten: ${slots(s).length} Übungen, je ${sets(s.min)} Sätze.`);
-slots(s).forEach(x=>{const d=el(a,'div','','card');choose(d,x.label,EX[x.c].map((e,n)=>[n,e[0]]).filter(o=>o[0]!==x.skip),x.i,v=>{s.pick[x.k]=+v;save('set2',set);home()});pics(d,EX[x.c][x.i][0]);link(d,EX[x.c][x.i][4])});
-el(a,'button','Training starten','big on').onclick=()=>{train();scrollTo(0,0)};
+choose(c,'Übungen verbinden (Supersatz)',[[1,'Ja, immer 2 zusammen'],[0,'Nein, einzeln']],isSuper(s)?1:0,v=>{s.super=v==='1';s.plan=null;save('set2',set);home()});
+planner();history();
+el(a,'h2','Dein Training');el(a,'p','Frei anpassbar. Ändern von Dauer oder Supersatz erstellt einen neuen Vorschlag.');
+const p=blocks(s);
+p.forEach((b,i)=>{const d=el(a,'div','','card');el(d,'b',(b.b?'Supersatz ':'Übung ')+(i+1));
+for(const [k,label,opt] of [['a','Übung A',false],['b','Verbunden mit (Übung B)',true]]){exSelect(d,label,b[k],opt,v=>{p[i][k]=v;store(s,p)});if(b[k]){pics(d,b[k]);link(d,ALL[b[k]][4])}}
+choose(d,'Sätze',[1,2,3,4,5,6].map(n=>[n,n+' Sätze']),b.sets,v=>{p[i].sets=+v;store(s,p)});
+if(i>0)el(d,'button','↑ Nach oben').onclick=()=>{[p[i-1],p[i]]=[p[i],p[i-1]];store(s,p)};
+el(d,'button','Entfernen').onclick=()=>{p.splice(i,1);store(s,p)}});
+el(a,'button','+ Übung hinzufügen','big').onclick=()=>{p.push({a:EX[CATS[0]][0][0],b:'',sets:3});store(s,p)};
+el(a,'button','Vorschlag neu erstellen','big').onclick=()=>store(s,null);
+el(a,'button','Training starten','big on').onclick=()=>{unlock();train();scrollTo(0,0)};
 el(a,'p','Bei stechenden Schmerzen aufhören.')}
-function timer(sec){t.innerHTML='';const b=el(t,'button',`Pause ${sec} Sek`,'big');b.onclick=()=>{clearInterval(iv);const end=Date.now()+sec*1000;iv=setInterval(()=>{const x=Math.ceil((end-Date.now())/1000);if(x<=0){clearInterval(iv);b.textContent='Weiter! (antippen für neue Pause)';navigator.vibrate&&navigator.vibrate(500)}else b.textContent='Pause: '+x+' Sek'},200)}}
-function train(){a.innerHTML='';const s=set[who],done=[],rp=load('reps',{});timer(s.pause);el(a,'h2',`Training ${who}`);
-const first=el(a,'div','','card');el(first,'b',`Aufwärmen: Ellipsentrainer ${s.elli} Min`);el(first,'div','Locker, leichter Widerstand.');pics(first,'Ellipse');
-slots(s).forEach(x=>{const [name,reps,w,tip,q]=EX[x.c][x.i],c=el(a,'div','','card');el(c,'b',name);pics(c,name);el(c,'div',`Vorschlag: ${sets(s.min)} × ${reps}`);const rl=el(c,'label',' Wiederholungen ');const ri=el(rl,'input');ri.value=rp[who+name]??parseInt(reps);ri.onchange=()=>{rp[who+name]=ri.value;save('reps',rp)};done.push({name,sets:sets(s.min),w,def:parseInt(reps)});el(c,'small',tip);el(c,'br');link(c,q);
-if(w){const l=el(c,'label',' Gewicht ');const e=el(l,'input');e.type='number';e.step='0.5';e.placeholder='kg';e.value=kg[who+name]??'';e.onchange=()=>{kg[who+name]=e.value;save('kg2',kg)}}
-const d=el(c,'button','Erledigt','big');d.onclick=()=>d.classList.toggle('on')});
+// Alarm: Ton muss durch ein Antippen freigeschaltet werden
+let ac,lockS;
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>lockS=l).catch(()=>{})}catch(e){}}
+function alarm(){try{[0,.35,.7].forEach(d=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.5;o.connect(g);g.connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.22)})}catch(e){}
+try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(e){}}
+function timer(sec){clearInterval(iv);t.innerHTML='';const b=el(t,'button',`Pause startet automatisch (${sec} Sek)`,'big');
+const run=()=>{clearInterval(iv);const end=Date.now()+sec*1000;b.textContent=`Pause: ${sec} Sek (antippen = abbrechen)`;b.className='big on';let going=true;
+b.onclick=()=>{if(going){going=false;clearInterval(iv);b.textContent='Pause abgebrochen';b.className='big'}};
+iv=setInterval(()=>{const x=Math.ceil((end-Date.now())/1000);if(x<=0){clearInterval(iv);going=false;b.textContent='Weiter geht\'s!';b.className='big';alarm()}else b.textContent=`Pause: ${x} Sek (antippen = abbrechen)`},200)};
+return run}
+function train(){a.innerHTML='';const s=set[who],rp=load('reps',{}),p=blocks(s),rows=[];const rest=timer(s.pause);el(a,'h2',`Training ${who}`);
+const first=el(a,'div','','card');el(first,'b',`Aufwärmen: Ellipsentrainer ${s.elli} Min`);pics(first,'Ellipse');
+p.forEach((b,i)=>{const c=el(a,'div','','card');el(c,'b',(b.b?'Supersatz ':'Übung ')+(i+1));if(b.b)el(c,'div','Beide direkt nacheinander, danach Pause.');
+const state={n:0};
+[b.a,b.b].filter(Boolean).forEach(name=>{const [,reps,w,tip,q]=ALL[name];el(c,'h3',name);pics(c,name);el(c,'small',`Vorschlag: ${reps} Wdh. ${tip}`);el(c,'br');link(c,q);el(c,'br');
+const rl=el(c,'label','Wdh. '),ri=el(rl,'input');ri.value=rp[who+name]??parseInt(reps);ri.onchange=()=>{rp[who+name]=ri.value;save('reps',rp)};
+if(w){const l=el(c,'label',' Gewicht '),e=el(l,'input');e.type='number';e.step='0.5';e.placeholder='kg';e.value=kg[who+name]??'';e.onchange=()=>{kg[who+name]=e.value;save('kg2',kg)}}
+rows.push({name,w,i,sets:b.sets,def:parseInt(reps),state})});
+for(let n=1;n<=b.sets;n++){const d=el(c,'button',`Satz ${n} fertig`,'big');d.onclick=()=>{if(d.className==='big on'){d.className='big';state.n--}else{d.className='big on';state.n++;rest()}}}});
 const cm=s.cardio??10;if(cm){const k=el(a,'div','','card');el(k,'b',`Cardio: Ellipsentrainer ${cm} Min`);pics(k,'Ellipse')}
-el(a,'button','Training speichern','big on').onclick=()=>{log.push({d:Date.now(),who,min:s.min,cardio:cm,pick:{...s.pick},ex:done.map(x=>({n:x.name,s:x.sets,r:rp[who+x.name]??x.def,kg:x.w?kg[who+x.name]||'':''}))});save('log',log);home();scrollTo(0,0)};
-el(a,'button','Zurück','big').onclick=home}
+const stop=()=>{try{lockS&&lockS.release()}catch(e){}};
+el(a,'button','Training speichern','big on').onclick=()=>{stop();log.push({d:Date.now(),who,min:s.min,cardio:cm,ex:rows.map(x=>({g:x.i,n:x.name,s:x.state.n||x.sets,r:rp[who+x.name]??x.def,kg:x.w?kg[who+x.name]||'':''}))});save('log',log);home();scrollTo(0,0)};
+el(a,'button','Zurück','big').onclick=()=>{stop();home()}}
 home();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
