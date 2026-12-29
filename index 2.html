@@ -1,0 +1,44 @@
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Paar-Training</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1d6f4f"><link rel="icon" href="icon-192.png">
+<style>body{font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:14px;background:#f4f5f7;color:#17202a}button,input{font:inherit;padding:12px;border-radius:10px;border:1px solid #bbc}button{background:#fff}.big{width:100%;margin:6px 0}.on{background:#1d6f4f;color:#fff}.card{background:#fff;border-radius:12px;padding:12px;margin:10px 0}input{width:80px}select{font:inherit;width:100%;padding:12px;margin:6px 0;border-radius:10px}a{display:inline-block;padding:8px 0;color:#0a5c99}label{display:inline-block;margin:4px 10px 4px 0}#t{position:sticky;top:0;background:#f4f5f7;padding:6px 0}small{color:#566}</style>
+</head><body><h1>Paar-Training</h1><div id="t"></div><div id="a"></div>
+<script>
+// Bereich: [Übung, Wdh, Gewicht?, Hinweis, Suchbegriff Video]
+const EX={
+'Brust':[['Kurzhantel-Bankdrücken','10',1,'Schulterblätter zusammen, Füße fest am Boden.','Kurzhantel Bankdrücken'],['Schrägbankdrücken (wenn Bank verstellbar)','10',1,'Lehne nur leicht schräg.','Kurzhantel Schrägbankdrücken'],['Fliegende mit Kurzhanteln','12',1,'Leichtes Gewicht, Ellbogen leicht gebeugt.','Kurzhantel Fliegende'],['Liegestütz an der Bank','10',0,'Hände auf der Bank, Körper gerade. Bank darf nicht rutschen.','erhöhte Liegestütze Bank']],
+'Rücken':[['Einarmiges Rudern','10 je Seite',1,'Mit der Hand auf der Bank abstützen.','einarmiges Kurzhantelrudern'],['Vorgebeugtes Rudern (Langhantel)','10',1,'Rücken gerade, Stange zum Bauch.','Langhantelrudern vorgebeugt'],['Überzüge (Kurzhantel)','12',1,'Langsam, nur so weit wie angenehm.','Kurzhantel Überzüge']],
+'Po und Beinrückseite':[['Beckenheben am Boden','12',1,'Oben kurz halten.','Glute Bridge richtig'],['Hip Thrust an der Bank','10',1,'Bank gegen die Wand stellen.','Hip Thrust Anleitung'],['Rumänisches Kreuzheben','10',1,'Hüfte nach hinten, Knie nur leicht gebeugt.','rumänisches Kreuzheben Anleitung'],['Aufstehen von der Bank','8',1,'Nur schmerzfrei, sonst andere Übung wählen.','Box Squat Anfänger']],
+'Schultern':[['Schulterdrücken sitzend','10',1,'Nicht ins Hohlkreuz gehen.','Kurzhantel Schulterdrücken sitzend'],['Seitheben','12',1,'Leicht, Arme bis Schulterhöhe.','Seitheben Kurzhantel'],['Vorgebeugtes Seitheben im Sitzen','12',1,'Kleines Gewicht, langsam.','vorgebeugtes Seitheben sitzend']],
+'Arme':[['Bizeps-Curls','12',1,'Ellbogen ruhig halten.','Bizeps Curls Kurzhantel'],['Hammer-Curls','12',1,'Daumen zeigen nach oben.','Hammer Curls'],['Trizepsdrücken über Kopf','12',1,'Oberarme ruhig.','Trizepsdrücken über Kopf Kurzhantel']],
+'Bauch':[['Unterarmstütz','20–40 Sek',0,'Auf weicher Matte oder an der Bank.','Plank richtig'],['Dead Bug','8 je Seite',0,'Unterer Rücken bleibt am Boden.','Dead Bug Übung'],['Seitstütz','20 Sek je Seite',0,'Bei Knieproblemen auf den Füßen oder weglassen.','Seitstütz Anleitung']]};
+const CATS=Object.keys(EX),WHO=['Mann','Frau'];
+const DEF={Mann:{min:30,pause:60,elli:5,pick:{}},Frau:{min:30,pause:60,elli:5,pick:{'Po und Beinrückseite':1}}};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const a=document.getElementById('a'),t=document.getElementById('t');
+let who=load('who','Mann'),set=load('set2',DEF),kg=load('kg2',{}),log=load('log',[]),iv;
+function el(p,tag,txt,c){const e=document.createElement(tag);e.textContent=txt||'';if(c)e.className=c;p.appendChild(e);return e}
+function choose(p,label,opts,val,fn){el(p,'div',label);const s=el(p,'select');opts.forEach(([v,x])=>{const o=el(s,'option',x);o.value=v});s.value=val;s.onchange=()=>fn(s.value)}
+const link=(p,q)=>{const l=el(p,'a','▶ Video ansehen');l.href='https://www.youtube.com/results?search_query='+encodeURIComponent(q);l.target='_blank';l.rel='noopener'};
+const count=m=>m<=20?4:m<=30?5:6, sets=m=>m<=20?2:3;
+function home(){clearInterval(iv);t.innerHTML='';a.innerHTML='';const s=set[who];
+const r=el(a,'div');WHO.forEach(w=>{const b=el(r,'button',w,who===w?'on':'');b.style.width='50%';b.onclick=()=>{who=w;save('who',w);home()}});
+const week=log.filter(x=>Date.now()-x.d<7*864e5&&(!x.who||x.who===who)).length;el(a,'p',`Letzte 7 Tage (${who}): ${week} von 2 Trainings`);
+const c=el(a,'div','','card'),upd=k=>v=>{s[k]=+v;save('set2',set);home()};
+choose(c,'Trainingsdauer',[[20,'ca. 20 Min'],[30,'ca. 30 Min'],[45,'ca. 45 Min']],s.min,upd('min'));
+choose(c,'Ellipsentrainer zum Aufwärmen',[[3,'3 Min'],[5,'5 Min'],[10,'10 Min']],s.elli,upd('elli'));
+choose(c,'Pause zwischen den Sätzen',[[30,'30 Sek'],[60,'60 Sek'],[90,'90 Sek'],[120,'2 Min']],s.pause,upd('pause'));
+el(a,'h2','Übungen auswählen');el(a,'p',`Pro Bereich eine Übung. Bei ${s.min} Minuten: ${count(s.min)} Bereiche, je ${sets(s.min)} Sätze.`);
+CATS.slice(0,count(s.min)).forEach(cat=>{const d=el(a,'div','','card'),i=s.pick[cat]||0;choose(d,cat,EX[cat].map((e,n)=>[n,e[0]]),i,v=>{s.pick[cat]=+v;save('set2',set);home()});link(d,EX[cat][i][4])});
+el(a,'button','Training starten','big on').onclick=()=>{train();scrollTo(0,0)};
+el(a,'p','Stechende Schmerzen oder ein dickes Knie: aufhören und ärztlich abklären lassen.')}
+function timer(sec){t.innerHTML='';const b=el(t,'button',`Pause ${sec} Sek`,'big');b.onclick=()=>{clearInterval(iv);const end=Date.now()+sec*1000;iv=setInterval(()=>{const x=Math.ceil((end-Date.now())/1000);if(x<=0){clearInterval(iv);b.textContent='Weiter! (antippen für neue Pause)';navigator.vibrate&&navigator.vibrate(500)}else b.textContent='Pause: '+x+' Sek'},200)}}
+function train(){a.innerHTML='';const s=set[who];timer(s.pause);el(a,'h2',`Training ${who}`);
+const first=el(a,'div','','card');el(first,'b',`Aufwärmen: Ellipsentrainer ${s.elli} Min`);el(first,'div','Locker, leichter Widerstand.');
+CATS.slice(0,count(s.min)).forEach(cat=>{const [name,reps,w,tip,q]=EX[cat][s.pick[cat]||0],c=el(a,'div','','card');el(c,'b',name);el(c,'div',`${sets(s.min)} × ${reps}`);el(c,'small',tip);el(c,'br');link(c,q);
+if(w){const l=el(c,'label',' Gewicht ');const e=el(l,'input');e.type='number';e.step='0.5';e.placeholder='kg';e.value=kg[who+name]??'';e.onchange=()=>{kg[who+name]=e.value;save('kg2',kg)}}
+const d=el(c,'button','Erledigt','big');d.onclick=()=>d.classList.toggle('on')});
+el(a,'button','Training speichern','big on').onclick=()=>{log.push({d:Date.now(),who});save('log',log);home();scrollTo(0,0)};
+el(a,'button','Zurück','big').onclick=home}
+home();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body></html>
